@@ -53,9 +53,6 @@ dependencies {
     implementation 'com.squareup.okhttp3:okhttp-dnsoverhttps:' + okhttpVersion
     implementation 'com.squareup.okhttp3:logging-interceptor:' + okhttpVersion
     implementation 'com.squareup.okhttp3:okhttp-brotli:' + okhttpBrotliVersion
-    implementation('com.localebro:okhttpprofiler:' + okhttpProfilerVersion) {
-        exclude group: 'com.squareup.okhttp3', module: 'okhttp' // force global version
-    }
 
     // Both libraries should be present.
     // Use specific version of Cronet instead of one hardcoded inside okhttp extension

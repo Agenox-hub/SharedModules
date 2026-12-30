@@ -6,7 +6,6 @@ import com.liskovsoft.sharedutils.okhttp.DohProviders
 import info.guardianproject.netcipher.NetCipher
 import java.net.HttpURLConnection
 import java.net.URL
-import javax.net.ssl.HostnameVerifier
 import javax.net.ssl.HttpsURLConnection
 
 object NetworkHelpers {
@@ -40,12 +39,9 @@ object NetworkHelpers {
             val fullUrl = "${url.protocol}://${ipAddress[0].hostName}${url.path}?${url.query}"
             Log.d("NetworkHelpers", fullUrl)
 
-            val conn = getBestHttpsURLConnection(URL(fullUrl))
-            // fix SSLPeerUnverifiedException (because we're connecting by ip)
-            conn.hostnameVerifier = HostnameVerifier { _, _ -> true }
-            conn
+            getBestHttpsURLConnection(URL(fullUrl))
         } ?: getBestHttpsURLConnection(url)
     }
 
     private fun getBestHttpsURLConnection(url: URL): HttpsURLConnection = NetCipher.getCompatibleHttpsURLConnection(url)
-}
+}

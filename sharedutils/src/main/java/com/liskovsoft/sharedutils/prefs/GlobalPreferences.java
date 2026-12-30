@@ -23,6 +23,7 @@ final public class GlobalPreferences extends SharedPreferencesBase {
     private static final String SHARED_PREFERENCES_NAME = GlobalPreferences.class.getName();
     private final static String MEDIA_SERVICE_ACCOUNT_DATA = "media_service_account_data";
     private final static String OAUTH2_ACCOUNT_DATA = "oauth2_account_data";
+    private final static String MEDIA_SERVICE_TOKENS = "media_service_tokens";
     private final static String MEDIA_SERVICE_DATA = "media_service_data";
     private static final String RECOMMENDED_PLAYLIST_TYPE = "recommended_playlist_type";
     private static final String PREFERRED_LANGUAGE_DATA = "preferred_language_data";
@@ -32,9 +33,11 @@ final public class GlobalPreferences extends SharedPreferencesBase {
     private static final String CONTENT_BLOCK_ALT_SERVER = "content_block_alt_server";
     private static final String IS_24_HOUR_LOCALE_ENABLED = "is_24_hour_locale_enabled";
     private static final List<Runnable> sCallbacks = new CopyOnWriteArrayList<>(); // fix ConcurrentModificationException
+    private final CredentialCipher mCredentialCipher;
 
     private GlobalPreferences(Context context) {
         super(context, SHARED_PREFERENCES_NAME);
+        mCredentialCipher = new CredentialCipher(context);
     }
 
     public static GlobalPreferences instance(Context context) {
@@ -87,11 +90,11 @@ final public class GlobalPreferences extends SharedPreferencesBase {
     //}
 
     public String getMediaServiceAccountData() {
-        return getData(MEDIA_SERVICE_ACCOUNT_DATA);
+        return getCredential(MEDIA_SERVICE_ACCOUNT_DATA);
     }
 
     public void setMediaServiceAccountData(String data) {
-        setData(MEDIA_SERVICE_ACCOUNT_DATA, data);
+        setCredential(MEDIA_SERVICE_ACCOUNT_DATA, data);
     }
 
     //public String getOAuth2AccountData() {
@@ -103,11 +106,22 @@ final public class GlobalPreferences extends SharedPreferencesBase {
     //}
 
     public String getOAuth2AccountData() {
-        return getData(OAUTH2_ACCOUNT_DATA);
+        return getCredential(OAUTH2_ACCOUNT_DATA);
     }
 
     public void setOAuth2AccountData(String data) {
-        setData(OAUTH2_ACCOUNT_DATA, data);
+        setCredential(OAUTH2_ACCOUNT_DATA, data);
+    }
+
+    /**
+     * The short-lived tokens made for the selected account
+     */
+    public String getMediaServiceTokens() {
+        return getCredential(MEDIA_SERVICE_TOKENS);
+    }
+
+    public void setMediaServiceTokens(String data) {
+        setCredential(MEDIA_SERVICE_TOKENS, data);
     }
 
     //public String getMediaServiceData() {
@@ -174,6 +188,33 @@ final public class GlobalPreferences extends SharedPreferencesBase {
         putBoolean(IS_24_HOUR_LOCALE_ENABLED, enable);
     }
     
+    /**
+     * NOTE: the names of the credentials should be in sync with BackupSanitizer (app)
+     */
+    @Nullable
+    private String getCredential(String key) {
+        String stored = getData(key);
+
+        if (stored == null || stored.isEmpty()) {
+            return null;
+        }
+
+        if (CredentialCipher.isEncrypted(stored)) {
+            return mCredentialCipher.decrypt(key, stored);
+        }
+
+        setCredential(key, stored); // was stored in plain text by a previous version
+
+        return stored;
+    }
+
+    private void setCredential(String key, @Nullable String data) {
+        String encrypted = data != null && !data.isEmpty() ? mCredentialCipher.encrypt(key, data) : null;
+
+        // Never leave the previous credential nor write the new one in plain text. NOTE: null doesn't change the file.
+        setData(key, encrypted != null ? encrypted : "");
+    }
+
     @Override
     protected String getPrefsDir() {
         return PREFS_DIR;
