@@ -8,7 +8,6 @@ import com.liskovsoft.sharedutils.okhttp.interceptors.RateLimitInterceptor;
 import com.liskovsoft.sharedutils.okhttp.interceptors.RequestScopeInterceptor;
 import com.liskovsoft.sharedutils.okhttp.interceptors.UnzippingInterceptor;
 import com.liskovsoft.sharedutils.prefs.GlobalPreferences;
-import com.localebro.okhttpprofiler.OkHttpProfilerInterceptor;
 
 import okhttp3.CipherSuite;
 import okhttp3.ConnectionPool;
@@ -32,7 +31,6 @@ import java.net.InetSocketAddress;
 import java.net.PasswordAuthentication;
 import java.net.Proxy;
 import java.security.KeyStore;
-import java.security.cert.CertificateException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -204,55 +202,6 @@ final class OkHttpCommons {
     }
 
     /**
-     * Fix github updates on Android 4-7<br/>
-     * Setting testMode configuration. If set as testMode, the connection will skip certification check<br/>
-     * The error: CertPathValidatorException: Trust anchor for certification path not found
-     */
-    @SuppressWarnings("deprecation")
-    private static void configureToIgnoreCertificate(OkHttpClient.Builder builder) {
-        if (VERSION.SDK_INT > 24) { // up to Android 7.0 (NOTE: 7.1 works fine)
-            return;
-        }
-
-        Log.w(TAG, "Ignore Ssl Certificate");
-        try {
-
-            // Create a trust manager that does not validate certificate chains
-            final TrustManager[] trustAllCerts = new TrustManager[] {
-                    new X509TrustManager() {
-                        @Override
-                        public void checkClientTrusted(java.security.cert.X509Certificate[] chain, String authType)
-                                throws CertificateException {
-                        }
-
-                        @Override
-                        public void checkServerTrusted(java.security.cert.X509Certificate[] chain, String authType)
-                                throws CertificateException {
-                        }
-
-                        @Override
-                        public java.security.cert.X509Certificate[] getAcceptedIssuers() {
-                            return new java.security.cert.X509Certificate[]{};
-                        }
-                    }
-            };
-
-            // Install the all-trusting trust manager
-            //final SSLContext sslContext = SSLContext.getInstance("SSL");
-            final SSLContext sslContext = SSLContext.getInstance("TLSv1.2");
-            sslContext.init(null, trustAllCerts, new java.security.SecureRandom());
-            // Create an ssl socket factory with our all-trusting manager
-            final SSLSocketFactory sslSocketFactory = new Tls12SocketFactory(sslContext.getSocketFactory());
-
-            //builder.sslSocketFactory(sslSocketFactory, (X509TrustManager)trustAllCerts[0]);
-            builder.sslSocketFactory(sslSocketFactory);
-            //builder.hostnameVerifier((hostname, session) -> true);
-        } catch (Exception e) {
-            Log.w(TAG, "Exception while configuring IgnoreSslCertificate: " + e, e);
-        }
-    }
-
-    /**
      * Fix for {@link okhttp3.internal.http2.StreamResetException}: stream was reset: CANCEL<br/>
      * Force HTTP 1.1 protocol<br/>
      * Happen when frequently do interrupt/create stream<br/>
@@ -292,7 +241,6 @@ final class OkHttpCommons {
         okBuilder.proxyAuthenticator(ProxyAuthenticator.INSTANCE);
         setupConnectionFix(okBuilder);
         setupConnectionParams(okBuilder);
-        configureToIgnoreCertificate(okBuilder);
         fixStreamResetError(okBuilder); // Should I move the line to Retrofit utils?
         enableRequestScope(okBuilder);
         enableDecompression(okBuilder);
@@ -332,23 +280,14 @@ final class OkHttpCommons {
 
     private static void debugSetup(OkHttpClient.Builder okBuilder) {
         if (BuildConfig.DEBUG) {
-            // Profiler could cause OutOfMemoryError when testing.
-            // Also outputs to logcat tons of info.
-            // If you enable it to all requests - expect slowdowns.
-            if (enableProfiler) {
-                addProfiler(okBuilder);
-            }
+            // The profiler and the body level print the tokens to the logcat
             addLogger(okBuilder);
         }
     }
 
-    private static void addProfiler(OkHttpClient.Builder okBuilder) {
-        okBuilder.addInterceptor(new OkHttpProfilerInterceptor());
-    }
-
     private static void addLogger(OkHttpClient.Builder okBuilder) {
         HttpLoggingInterceptor logging = new HttpLoggingInterceptor();
-        logging.setLevel(HttpLoggingInterceptor.Level.BODY);
+        logging.setLevel(HttpLoggingInterceptor.Level.BASIC);
         okBuilder.addInterceptor(logging);
     }
 
